@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OncoGemma - Pathology Copilot</title>
+    <link rel="stylesheet" href="/static/style.css?v=8">
+    <!-- Marked library for parsing markdown -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Html2Pdf bundle for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+
+    <!-- Ambient animated background glows -->
+    <div class="bg-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <!-- MAIN APP WRAPPER -->
+    <div class="app-layout">
+        
+        <!-- LEFT PANEL: CASE NAVIGATOR -->
+        <aside class="case-navigator glass-panel">
+            <div class="nav-header">
+                <div class="logo-box">
+                    <div class="logo-icon-box">
+                        <i data-lucide="activity"></i>
+                    </div>
+                    <h2>OncoGemma</h2>
+                </div>
+                <button id="new-case-btn" class="btn-primary">
+                    <i data-lucide="plus-circle"></i>
+                    <span>New Case</span>
+                </button>
+            </div>
+            
+            <div class="search-filter-box">
+                <div class="search-input-wrapper">
+                    <i data-lucide="search" class="search-icon"></i>
+                    <input type="text" id="case-search" placeholder="Search cases...">
+                </div>
+                <div class="filter-row">
+                    <select id="protocol-filter" class="select-filter">
+                        <option value="">All Stains</option>
+                        <option value="H&E">H&E</option>
+                        <option value="IHC">IHC</option>
+                        <option value="Lymph Node">Lymph Node</option>
+                    </select>
+                    <select id="status-filter" class="select-filter">
+                        <option value="">All Statuses</option>
+                        <option value="Created">Created</option>
+                        <option value="Patches_Curated">Curated</option>
+                        <option value="Findings_Classified">Classified</option>
+                        <option value="Findings_Verified">Verified</option>
+                        <option value="Report_Drafted">Drafted</option>
+                        <option value="Finalized">Finalized</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Scrollable Case Cards List -->
+            <div class="cases-list" id="cases-list">
+                <!-- Cases will be loaded here dynamically -->
+                <div class="empty-list-placeholder">No cases found</div>
+            </div>
+            
+            <!-- Clear Session Button -->
+            <button id="clear-session-btn" class="btn-secondary" style="width: 100%; margin-top: 1.5rem; border-color: rgba(255, 74, 107, 0.3); color: #ffa5b4; display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+                <i data-lucide="trash-2"></i>
+                <span>Clear Session Data</span>
+            </button>
+        </aside>
+
+        <!-- RIGHT PANEL: INTERACTIVE WORKSPACE -->
+        <main class="workbench">
+            
+            <!-- Dynamic Work header based on active case -->
+            <header class="workbench-header glass-panel">
+                <div class="active-case-info">
+                    <h1 id="active-case-title">New Pathology Review</h1>
+                    <p id="active-case-meta">Select or create a patient case to begin</p>
+                </div>
+                <div class="workflow-steps" id="workflow-steps-indicators">
+                    <button class="step-tab active" data-step="1" id="step-tab-1">
+                        <span class="step-num">1</span> Ingest
+                    </button>
+                    <button class="step-tab" data-step="2" id="step-tab-2" disabled>
+                        <span class="step-num">2</span> Curation
+                    </button>
+                    <button class="step-tab" data-step="3" id="step-tab-3" disabled>
+                        <span class="step-num">3</span> Findings
+                    </button>
+                    <button class="step-tab" data-step="4" id="step-tab-4" disabled>
+                        <span class="step-num">4</span> Sign-off
+                    </button>
+                </div>
+            </header>
+
+            <!-- WORKSPACE INTERACTIVE VIEWS -->
+            <div class="workbench-content">
+                
+                <!-- STEP 1 PANEL: SLIDE INGESTION -->
+                <section id="panel-step-1" class="workflow-panel glass-panel active">
+                    <form id="ingestion-form" class="panel-grid">
+                        <div class="input-col">
+                            <div class="form-group">
+                                <span class="label-title">Patient Name</span>
+                                <input type="text" id="patient-name-input" class="text-input" placeholder="e.g., Jane Doe" required>
+                            </div>
+                            
+                            <div class="form-group">
+                                <span class="label-title">Examination Protocol</span>
+                                <div class="segment-control">
+                                    <button type="button" class="segment-btn active" data-exam="H&E">H&E Stain</button>
+                                    <button type="button" class="segment-btn" data-exam="IHC">IHC Stain</button>
+                                    <button type="button" class="segment-btn" data-exam="Lymph Node (SLNB)">Lymph Node (SLNB)</button>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <span class="label-title">Quick Test with Permanent Samples</span>
+                                <div class="samples-button-row">
+                                    <button type="button" class="sample-load-btn" data-sample="sample_he">Load H&E Sample</button>
+                                    <button type="button" class="sample-load-btn" data-sample="sample_ihc">Load IHC Sample</button>
+                                    <button type="button" class="sample-load-btn" data-sample="sample_slnb">Load Lymph Sample</button>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <span class="label-title">Slide Image Upload</span>
+                                <div id="dropzone" class="dropzone">
+                                    <div class="upload-icon-box">
+                                        <i data-lucide="upload-cloud"></i>
+                                    </div>
+                                    <div class="upload-text-box">
+                                        <p class="upload-main-text" id="dropzone-text">Click or drag WSI slide here</p>
+                                        <p class="upload-sub-text">Supports SVS pathology files or high-res images (PNG, JPG)</p>
+                                    </div>
+                                    <input type="file" id="slide-file" accept="image/*,.svs" style="display: none;">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="input-col spec-col">
+                            <div class="form-group flex-fill">
+                                <span class="label-title">Patient Clinical History</span>
+                                <textarea id="patient-notes" class="text-area-input" placeholder="Type key clinical indications, tumor margins, previous diagnosis, or general patient history here..."></textarea>
+                            </div>
+
+                            <div class="form-group">
+                                <div class="pdf-upload-row">
+                                    <span class="pdf-label">Attach clinical dossier (PDF)</span>
+                                    <label for="pdf-file" class="pdf-btn" id="pdf-btn-label">Browse PDF</label>
+                                    <input type="file" id="pdf-file" class="pdf-input" accept=".pdf">
+                                </div>
+                            </div>
+
+                            <button type="submit" id="submit-btn" class="submit-btn" disabled>
+                                <i data-lucide="play-circle"></i>
+                                <span>Ingest Slide & Extract Patches</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Real-time Ingestion Progress UI -->
+                    <div id="ingest-progress-container" class="progress-container" style="display: none; margin-top: 2rem;">
+                        <h3 class="label-title" style="display:flex; align-items:center; gap:0.5rem; margin-bottom:1rem;">
+                            <i data-lucide="cpu" class="animate-spin"></i> Processing Ingestion Pipeline
+                        </h3>
+                        <div class="progress-bar-track">
+                            <div id="ingest-progress-bar" class="progress-bar-fill" style="width: 0%"></div>
+                        </div>
+                        <p id="ingest-progress-status" class="progress-status-text">Uploading slide image...</p>
+                    </div>
+                </section>
+
+                <!-- STEP 2 PANEL: ROI CURATION -->
+                <section id="panel-step-2" class="workflow-panel glass-panel">
+                    <div class="panel-header-row">
+                        <h3><i data-lucide="crosshair"></i> Tissue ROI Curation (Keep/Exclude Patches)</h3>
+                        <button id="save-curation-btn" class="btn-primary">
+                            <i data-lucide="chevron-right"></i>
+                            <span>Save & Classify Hotspots</span>
+                        </button>
+                    </div>
+                    
+                    <div class="curation-grid-layout">
+                        <!-- Left: Slide overlay viewer -->
+                        <div class="curation-viewer-pane">
+                            <div class="viewer-card">
+                                <span class="label-title">Tissue Slide Map</span>
+                                <div class="slide-map-box">
+                                    <img id="curation-overlay-viewer" src="" alt="Slide Overlay Map">
+                                </div>
+                            </div>
+                            <div class="viewer-card active-patch-preview-box">
+                                <span class="label-title" id="preview-patch-title">Active Patch Magnification (40x)</span>
+                                <div class="patch-zoom-box">
+                                    <img id="curation-patch-viewer" src="" alt="Patch Zoom View">
+                                </div>
+                                <div class="patch-coord-info" id="curation-patch-coords">Coordinate: --, --</div>
+                            </div>
+                        </div>
+
+                        <!-- Right: Grid of 20 patches with toggle -->
+                        <div class="curation-gallery-pane">
+                            <span class="label-title">Extracted Hotspots (20 Fields)</span>
+                            <div class="curation-grid" id="curation-grid">
+                                <!-- Generated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- STEP 3 PANEL: AI FINDINGS OVERRIDES -->
+                <section id="panel-step-3" class="workflow-panel glass-panel">
+                    <div class="panel-header-row">
+                        <h3><i data-lucide="bar-chart-3"></i> AI Visual Findings & Pathologist Overrides</h3>
+                        <button id="save-findings-btn" class="btn-primary">
+                            <i data-lucide="sparkles"></i>
+                            <span>Verify & Synthesize Draft</span>
+                        </button>
+                    </div>
+
+                    <!-- Findings Form Grid -->
+                    <div class="findings-container">
+                        <div class="findings-scroll-list" id="findings-cards-list">
+                            <!-- Populated dynamically with cards for kept patches -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- STEP 4 PANEL: REPORT SIGN-OFF -->
+                <section id="panel-step-4" class="workflow-panel glass-panel">
+                    <div class="panel-header-row">
+                        <h3><i data-lucide="file-check"></i> Report Sign-off & Finalization</h3>
+                        <div class="report-actions">
+                            <button id="download-pdf-btn" class="btn-secondary">
+                                <i data-lucide="file-down"></i>
+                                <span>Download PDF</span>
+                            </button>
+                            <button id="finalize-report-btn" class="btn-success">
+                                <i data-lucide="lock"></i>
+                                <span>Sign & Finalize Report</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Split Pane Editor -->
+                    <div class="report-editor-layout">
+                        <!-- Left Side: Interactive Markdown Editor -->
+                        <div class="editor-pane">
+                            <span class="label-title">Edit Report Draft (Markdown)</span>
+                            <textarea id="report-editor-textarea" class="report-textarea-input" placeholder="Loading draft..."></textarea>
+                        </div>
+
+                        <!-- Right Side: Live HTML Print Preview -->
+                        <div class="preview-pane">
+                            <span class="label-title">Clinical Print Preview</span>
+                            <div class="report-preview-box markdown-body" id="report-live-preview">
+                                <!-- Live rendered markdown -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+            </div>
+        </main>
+        
+    </div>
+
+    <!-- PRINT CONTAINER (HIDDEN) -->
+    <div id="report-print-container"></div>
+
+    <script src="/static/app.js?v=8"></script>
+</body>
+</html>
